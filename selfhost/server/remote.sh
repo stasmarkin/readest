@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Server side of deploy.sh; runs on the target (Linux) from an unpacked bundle:
-#   remote.sh dry-run  <dir> <tag> <bundle-dir> [--colima]
-#   remote.sh deploy   <dir> <tag> <bundle-dir> [--colima] [--test-fail-smoke | --test-fail-snapshot]
+#   remote.sh dry-run  <dir> <tag> <bundle-dir> [--colima] [--accept-invariants]
+#   remote.sh deploy   <dir> <tag> <bundle-dir> [--colima] [--accept-invariants] [--test-fail-smoke | --test-fail-snapshot]
 #   remote.sh rollback <dir> <ts>  <bundle-dir> [--colima] [--accept-loss]
 # <bundle-dir> holds docker/ from the fork's merge-base and selfhost/server/ from HEAD.
 # The deploy is a cold snapshot: the whole stack goes down, both volumes are copied, and a
@@ -18,11 +18,12 @@ dir="${2:?dir}"
 arg="${3:?tag or ts}"
 bundle="${4:?bundle dir}"
 shift 4
-colima=0 accept_loss=0 fail_smoke=0 fail_snapshot=0
+colima=0 accept_loss=0 accept_invariants=0 fail_smoke=0 fail_snapshot=0
 for a in "$@"; do
   case "$a" in
     --colima) colima=1 ;;
     --accept-loss) accept_loss=1 ;;
+    --accept-invariants) accept_invariants=1 ;;
     --test-fail-smoke) fail_smoke=1 ;;
     --test-fail-snapshot) fail_snapshot=1 ;;
     *) echo "remote: unknown flag $a" >&2; exit 2 ;;
@@ -60,9 +61,12 @@ envval() { grep -E "^$1=" "${2:-$dir/.env}" | head -1 | cut -d= -f2- | sed -E "s
 
 # Invariant projection of a compose config: what a deploy must not change. Bind-mount sources are
 # left out (they move with the project dir), and so is the client image (that is the upgrade).
+# "projection hard" also drops Traefik labels and images: what --accept-invariants may not accept,
+# since snapshots, restore and kong.yml rely on these names and ports bypass Traefik.
 projection() {
   python3 -c '
 import json, sys
+hard = sys.argv[1:] == ["hard"]
 c = json.load(sys.stdin)
 out = {"volumes": sorted(k + "=" + str((v or {}).get("name")) for k, v in (c.get("volumes") or {}).items()), "project": c.get("name"), "networks": sorted((c.get("networks") or {}).keys()), "services": {}}
 for name, s in sorted(c["services"].items()):
@@ -75,8 +79,10 @@ for name, s in sorted(c["services"].items()):
         "traefik": {k: v for k, v in sorted(labels.items()) if k.startswith("traefik.")},
         "image": None if name == "client" else s.get("image"),
     }
+    if hard:
+        del out["services"][name]["traefik"], out["services"][name]["image"]
 print(json.dumps(out, indent=1, sort_keys=True))
-'
+' "$@"
 }
 
 # Masks every value from .env so a printed config diff leaks no secrets.
@@ -117,6 +123,8 @@ new_tree=""
 stage_new_tree() {
   local tag="$1"
   new_tree="$(mktemp -d)"
+  # The staged tree holds a copy of .env; a preflight die must not leave it behind.
+  trap 'rm -rf "$new_tree"' EXIT
   cp -a "$bundle/docker/compose.yaml" "$new_tree/"
   cp -a "$bundle/docker/volumes" "$new_tree/volumes"
   [[ -f "$bundle/docker/README.md" ]] && cp -a "$bundle/docker/README.md" "$new_tree/README.md"
@@ -150,14 +158,21 @@ config_of() {
 step1_checks() {
   local tag="$1"
   stage_new_tree "$tag"
-  local cur new
-  cur="$(config_of "$dir" --format json | projection)"
-  new="$(config_of "$new_tree" --format json | projection)"
-  if ! diff <(echo "$cur") <(echo "$new") >/dev/null; then
+  local cur_json new_json cur new
+  cur_json="$(config_of "$dir" --format json)"
+  new_json="$(config_of "$new_tree" --format json)"
+  cur="$(projection <<<"$cur_json")"
+  new="$(projection <<<"$new_json")"
+  if [[ "$cur" == "$new" ]]; then
+    log "invariants: no changes"
+  else
     diff <(echo "$cur") <(echo "$new") | mask >&2 || true
-    die "invariants changed (ports, networks, volumes, container names, Traefik labels or non-client images)"
+    [[ $accept_invariants -eq 1 ]] ||
+      die "invariants changed (ports, networks, volumes, container names, Traefik labels or non-client images); if intended, repeat with --accept-invariants"
+    [[ "$(projection hard <<<"$cur_json")" == "$(projection hard <<<"$new_json")" ]] ||
+      die "invariants changed beyond Traefik labels and non-client images; --accept-invariants does not cover that"
+    log "invariants changed (Traefik labels or non-client images); accepted by --accept-invariants"
   fi
-  log "invariants: no changes"
   log "config diff (values from .env masked):"
   diff <(config_of "$dir" | sed "s|$dir|<dir>|g") <(config_of "$new_tree" | sed "s|$new_tree|<dir>|g") | mask >&2 || true
   log "file diff:"

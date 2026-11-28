@@ -15,6 +15,8 @@ From the fork checkout on the Mac (never by hand here):
     bash selfhost/server/deploy.sh --deploy
     bash selfhost/server/deploy.sh --rollback <ts> --accept-loss
 
+A deploy stops when the bundle changes ports, networks, volumes, container names, Traefik labels or non-client images; after checking the printed diff, `--accept-invariants` lets that one run through, but only for Traefik labels and non-client images.
+
 Snapshots: `backups/deploy-<ts>/` (configs, `.env`, image digests, both volumes). Details in the fork's `selfhost/README.md`.
 
 ## Backups
