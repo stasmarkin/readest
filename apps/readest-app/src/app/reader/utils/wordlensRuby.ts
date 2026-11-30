@@ -1,6 +1,7 @@
 import type { GlossOccurrence } from '@/services/wordlens/types';
 
 const GLOSS_CLASS = 'wl-gloss';
+const LEARNING_KEY_ATTR = 'data-wl-learning';
 
 interface Segment {
   node: Text;
@@ -93,6 +94,7 @@ export const applyGlosses = (
     const ruby = doc.createElement('ruby');
     ruby.className = GLOSS_CLASS;
     ruby.setAttribute('cfi-skip', '');
+    if (occ.learningKey) ruby.setAttribute(LEARNING_KEY_ATTR, occ.learningKey);
     const rt = doc.createElement('rt');
     rt.setAttribute('cfi-inert', '');
     rt.textContent = occ.gloss;
@@ -151,4 +153,11 @@ export const findGlossWord = (target: HTMLElement | null): string | null => {
   clone.querySelectorAll('rt').forEach((rt) => rt.remove());
   const word = clone.textContent?.trim() ?? '';
   return word || null;
+};
+
+/** The Learning entry key of the gloss a selection lies in, else null. */
+export const learningKeyInRange = (range: Range): string | null => {
+  const node = range.commonAncestorContainer;
+  const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
+  return el?.closest(`ruby.${GLOSS_CLASS}`)?.getAttribute(LEARNING_KEY_ATTR) || null;
 };

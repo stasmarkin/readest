@@ -4,6 +4,7 @@ import {
   applyGlosses,
   clearGlosses,
   findGlossWord,
+  learningKeyInRange,
 } from '@/app/reader/utils/wordlensRuby';
 
 afterEach(() => {
@@ -43,6 +44,30 @@ describe('wordlensRuby', () => {
     clearGlosses(document);
     expect(document.querySelector('ruby.wl-gloss')).toBeNull();
     expect(document.getElementById('p')!.textContent).toBe('The quick fox');
+  });
+
+  it('finds the Learning entry of a gloss a selection lies in', () => {
+    document.body.innerHTML = `<p id="p">The quick brown fox</p>`;
+    const model = buildSectionTextModel(document);
+    applyGlosses(document, model, [
+      { start: 4, end: 9, word: 'quick', gloss: '敏捷', learningKey: 'quickly' },
+      { start: 10, end: 15, word: 'brown', gloss: '棕色' },
+    ]);
+    const [learning, packOnly] = [...document.querySelectorAll('ruby.wl-gloss')];
+    const wordOf = (ruby: Element) => {
+      const r = document.createRange();
+      r.selectNodeContents(ruby.firstChild!);
+      return r;
+    };
+    expect(learningKeyInRange(wordOf(learning!))).toBe('quickly');
+    const hint = document.createRange();
+    hint.selectNodeContents(learning!.querySelector('rt')!);
+    expect(learningKeyInRange(hint)).toBe('quickly');
+    expect(learningKeyInRange(wordOf(packOnly!))).toBeNull();
+    const across = document.createRange();
+    across.setStart(learning!.firstChild!, 0);
+    across.setEnd(packOnly!.firstChild!, 2);
+    expect(learningKeyInRange(across)).toBeNull();
   });
 
   // #7332: a word ending where its text node ends (`<i>word</i> `, `word<sup>`)

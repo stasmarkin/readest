@@ -154,6 +154,13 @@ describe('dictionary vocabulary chips', () => {
     expect(screen.queryByRole('button', { name: 'Learning' })).toBeNull();
   });
 
+  it.each(['Learning', 'Mastered'])('closes the lookup on a %s mark', (label) => {
+    const onDismiss = vi.fn();
+    sheet({ capture, onDismiss });
+    fireEvent.click(screen.getByRole('button', { name: label }));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
   it('shows no chips without a capture context', () => {
     sheet();
     expect(screen.queryByRole('button', { name: 'Learning' })).toBeNull();
