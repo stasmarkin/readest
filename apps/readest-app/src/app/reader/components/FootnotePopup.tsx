@@ -43,6 +43,7 @@ import { drawAnnotationOverlay } from '../utils/annotatorUtil';
 import { refreshSectionGlosses } from '../utils/wordlensSection';
 import { glossWordRange } from '../utils/wordlensRuby';
 import { xrayNameAt } from '../utils/xrayNames';
+import { masterLearningGloss } from '../utils/wordlensMaster';
 import {
   FootnoteExtractMapping,
   getFootnoteLocalCfi,
@@ -575,6 +576,10 @@ const FootnotePopup: React.FC<FootnotePopupProps> = ({
         doc.addEventListener('click', (ev: MouseEvent) => {
           if (doc.getSelection()?.isCollapsed === false) return;
           const ruby = (ev.target as Element | null)?.closest?.('ruby.wl-gloss');
+          if (ruby && !ruby.closest('a')) {
+            const bookLang = getBookData(bookKey)?.book?.primaryLanguage;
+            if (masterLearningGloss(ruby, vocabularyLang(bookLang))) return;
+          }
           const overlayer = (popupView as FoliateView).renderer
             .getContents()
             .find((content) => content.doc === doc)?.overlayer as HitTestOverlayer | undefined;

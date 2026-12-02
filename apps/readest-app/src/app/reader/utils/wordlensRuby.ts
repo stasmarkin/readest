@@ -155,9 +155,6 @@ export const findGlossWord = (target: HTMLElement | null): string | null => {
   return word || null;
 };
 
-/** The Learning entry key of the gloss a selection lies in, else null. */
-export const learningKeyInRange = (range: Range): string | null => {
-  const node = range.commonAncestorContainer;
-  const el = node.nodeType === Node.ELEMENT_NODE ? (node as Element) : node.parentElement;
-  return el?.closest(`ruby.${GLOSS_CLASS}`)?.getAttribute(LEARNING_KEY_ATTR) || null;
-};
+/** The Learning entry a gloss stands for, null for a pack-only hint. */
+export const glossLearningKey = (ruby: Element): string | null =>
+  ruby.getAttribute(LEARNING_KEY_ATTR) || null;

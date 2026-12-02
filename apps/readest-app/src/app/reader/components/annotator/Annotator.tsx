@@ -106,7 +106,8 @@ import {
   selectLocationAnnotations,
 } from '../../utils/annotationIndex';
 import { findContentAtPoint } from '../../utils/crossDocSelection';
-import { glossWordRange, learningKeyInRange } from '../../utils/wordlensRuby';
+import { glossWordRange } from '../../utils/wordlensRuby';
+import { masterLearningGloss } from '../../utils/wordlensMaster';
 import {
   expandAllRenderedSections,
   expandGlobalAnnotation,
@@ -119,7 +120,7 @@ import SelectionRangeEditor from './SelectionRangeEditor';
 import AnnotationPopup from './AnnotationPopup';
 import DictionaryPopup from './DictionaryPopup';
 import type { UseDictionaryResultsArgs, VocabularyCapture } from './DictionaryResultsView';
-import { entryId, vocabularyLang } from '@/services/vocabulary/entry';
+import { vocabularyLang } from '@/services/vocabulary/entry';
 import { sentenceAt } from '@/services/vocabulary/sentence';
 import DictionarySheet from './DictionarySheet';
 import NoteEditorSheet from './NoteEditorSheet';
@@ -1138,7 +1139,6 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     if (!doc || index === undefined) return;
     if (ev.type === 'touchstart') {
       androidTouchEndRef.current = false;
-      pointerDownTimeRef.current = Date.now();
       beginGesture(deferredQuickActionRef.current);
       handleTouchStart();
     } else if (ev.type === 'touchmove') {
@@ -1207,6 +1207,9 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     const handleWordLensDictionary = (event: CustomEvent) => {
       const { element, word } = event.detail as { element: Element | null; word: string };
       if (event.detail?.bookKey !== bookKey || !element || !word) return;
+      // A tap on a Learning word's hint marks it Mastered instead of looking it up.
+      const bookLang = getBookData(bookKey)?.book?.primaryLanguage;
+      if (masterLearningGloss(element, vocabularyLang(bookLang))) return;
       // Read the view fresh: this handler is registered once (deps [bookKey]) and
       // the closed-over `view` may still be null from when the effect first ran.
       const view = getView(bookKey);
@@ -1544,63 +1547,12 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     );
   };
 
-  // A long press on a Learning word's hint marks it Mastered, as the Mastered
-  // chip would, without opening anything.
-  // Holds the selected Learning entry, so a release after the selection grew
-  // past the word doesn't mark it.
-  const selectedLearningIdRef = useRef<string | null>(null);
-  const learningIdInSelection = (sel: TextSelection) => {
-    // A mouse selection or a double tap leaves pointerDownTimeRef at 0.
-    if (
-      !isTextSelected.current ||
-      sel.popup ||
-      sel.quickActionHandled ||
-      pointerDownTimeRef.current === 0 ||
-      !isLongPressHold(pointerDownTimeRef.current, Date.now(), quickActionMinHoldMs)
-    ) {
-      return null;
-    }
-    const key = learningKeyInRange(sel.range);
-    if (!key) return null;
-    const id = entryId(vocabularyLang(bookData.book?.primaryLanguage), key);
-    const entry = useVocabularyStore.getState().entries[id];
-    return entry && !entry.deletedAt && entry.state === 'learning' ? id : null;
-  };
-  const masterLearningGloss = (id: string) => {
-    runOrDeferAction(
-      deferredQuickActionRef.current,
-      !!appService?.isAndroidApp && !androidTouchEndRef.current,
-      () => {
-        // Re-read the live selection and entry: either may have changed before the release.
-        const live = selection?.range.startContainer.ownerDocument?.getSelection();
-        const range = live?.rangeCount && !live.isCollapsed ? live.getRangeAt(0) : null;
-        const key = range && learningKeyInRange(range);
-        const lang = vocabularyLang(bookData.book?.primaryLanguage);
-        const entry = useVocabularyStore.getState().entries[id];
-        if (
-          selectedLearningIdRef.current !== id ||
-          !key ||
-          entryId(lang, key) !== id ||
-          entry?.deletedAt ||
-          entry?.state !== 'learning'
-        ) {
-          return;
-        }
-        useVocabularyStore.getState().setState(id, 'mastered');
-        handleDismissPopupAndSelection();
-      },
-    );
-  };
-
   useEffect(() => {
     // One-tap highlighting (#5983): with the highlight tool on the toolbar the
     // style/color strip opens with the popup, so a color pick highlights the
     // fresh selection directly (HighlightOptions calls handleHighlight, which
     // creates the record when none exists at the CFI yet).
     setHighlightOptionsVisible(highlightOptionsAvailable);
-    const learningId =
-      selection && selection.text.trim().length > 0 ? learningIdInSelection(selection) : null;
-    selectedLearningIdRef.current = learningId;
     if (selection && selection.text.trim().length > 0) {
       // Read-and-reset the Word Lens dictionary flag up front so it can never
       // stick to a later selection if an early return below fires (e.g. a gloss
@@ -1674,8 +1626,6 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
         if (handleDictionary()) handleDismissPopupAndSelection();
       } else if (wantXRayName) {
         if (handleXRay()) handleDismissPopupAndSelection();
-      } else if (learningId) {
-        masterLearningGloss(learningId);
       } else if (
         enableAnnotationQuickActions &&
         annotationQuickAction &&
