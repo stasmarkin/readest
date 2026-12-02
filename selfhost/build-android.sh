@@ -91,6 +91,9 @@ manifest="$gen/app/src/main/AndroidManifest.xml"
 if [[ -z "$(git -C "$root" status --porcelain -- "$manifest")" ]]; then
   cleanup_cmds+=('git -C "$root" checkout -- "$manifest"')
 fi
+# Cargo reruns that build script only when the plugin config changes, so a repeat build would keep
+# the reset upstream manifest with its web.readest.com App Link; force the rerun.
+(cd "$app_dir/src-tauri" && cargo clean --release --target aarch64-linux-android -p tauri-plugin-deep-link)
 (cd "$app_dir" && READEST_APPLICATION_ID="$application_id" \
   pnpm tauri android build --apk --target aarch64 --config "$here/tauri.android.conf.json")
 
