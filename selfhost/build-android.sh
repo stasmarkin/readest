@@ -100,11 +100,15 @@ fi
 apk="$gen/app/build/outputs/apk/universal/release/app-universal-release.apk"
 [[ -f "$apk" ]] || die "no $apk"
 
-"$build_tools/aapt" dump badging "$apk" | grep -q "^package: name='$application_id'" || die "APK package is not $application_id"
+# Dump first, then grep: under pipefail an early-exiting grep -q kills aapt with SIGPIPE, and the
+# failed pipeline reads as "no match".
+badging="$("$build_tools/aapt" dump badging "$apk")" || die "aapt cannot read $apk"
+grep -q "^package: name='$application_id'" <<<"$badging" || die "APK package is not $application_id"
 want_sha="$(keytool -list -v -keystore "$jks" -alias readest-selfhost -storepass "$password" | awk -F': ' '/SHA256:/{print $2; exit}' | tr -d ':' | tr '[:upper:]' '[:lower:]')"
 got_sha="$("$build_tools/apksigner" verify --print-certs "$apk" | awk -F': ' '/certificate SHA-256 digest/{print $2; exit}')"
 [[ -n "$want_sha" && "$want_sha" == "$got_sha" ]] || die "APK signer $got_sha is not the selfhost key $want_sha"
-if "$build_tools/aapt" dump xmltree "$apk" AndroidManifest.xml | grep -q 'web\.readest\.com'; then
+manifest_xml="$("$build_tools/aapt" dump xmltree "$apk" AndroidManifest.xml)" || die "aapt cannot read the manifest of $apk"
+if grep -q 'web\.readest\.com' <<<"$manifest_xml"; then
   die "APK manifest still has the web.readest.com App Link"
 fi
 bash "$here/bundle-smoke.sh" "$app_dir/out"
