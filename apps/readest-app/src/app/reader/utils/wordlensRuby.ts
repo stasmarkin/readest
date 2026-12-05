@@ -1,6 +1,7 @@
 import type { GlossOccurrence } from '@/services/wordlens/types';
 
 const GLOSS_CLASS = 'wl-gloss';
+const LEARNING_KEY_ATTR = 'data-wl-learning';
 
 interface Segment {
   node: Text;
@@ -93,6 +94,7 @@ export const applyGlosses = (
     const ruby = doc.createElement('ruby');
     ruby.className = GLOSS_CLASS;
     ruby.setAttribute('cfi-skip', '');
+    if (occ.learningKey) ruby.setAttribute(LEARNING_KEY_ATTR, occ.learningKey);
     const rt = doc.createElement('rt');
     rt.setAttribute('cfi-inert', '');
     rt.textContent = occ.gloss;
@@ -152,3 +154,7 @@ export const findGlossWord = (target: HTMLElement | null): string | null => {
   const word = clone.textContent?.trim() ?? '';
   return word || null;
 };
+
+/** The Learning entry a gloss stands for, null for a pack-only hint. */
+export const glossLearningKey = (ruby: Element): string | null =>
+  ruby.getAttribute(LEARNING_KEY_ATTR) || null;

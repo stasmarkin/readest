@@ -124,7 +124,7 @@ const planPhrases = (
       const ok =
         (!aligned || (starts.has(start) && ends.has(end))) &&
         (!opts.canRender || opts.canRender(start, end));
-      if (ok) found.push({ start, end, word: m[0], gloss });
+      if (ok) found.push({ start, end, word: m[0], gloss, learningKey: key });
       // A rejected match may hide an overlapping one: retry one code point on.
       // Mid-surrogate, a `u` regex rewinds to the same match and never ends.
       else re.lastIndex = start + (text.codePointAt(start)! > 0xffff ? 2 : 1);
@@ -150,6 +150,15 @@ export const planGlosses = (
 
   const marks = opts.vocabulary && expandMarks(opts.vocabulary, source);
   const phrases = marks ? planPhrases(text, tokens, marks, source, opts) : [];
+  // expandMarks indexes `run` for a marked `running`; a hint names the marked entry.
+  const learningOrigin = new Map<string, string>();
+  if (marks && source.lemma) {
+    for (const k of opts.vocabulary!.learning.keys()) {
+      const l = source.lemma(k);
+      if (l && !opts.vocabulary!.learning.has(l) && !learningOrigin.has(l))
+        learningOrigin.set(l, k);
+    }
+  }
   const occurrences: GlossOccurrence[] = [];
   let p = 0;
   for (const t of tokens) {
@@ -164,7 +173,10 @@ export const planGlosses = (
       const key = keys.find((k) => k && marks.learning.has(k));
       if (key) {
         const gloss = learningGloss(marks.learning.get(key), entry ?? source.lookup(key), opts);
-        if (gloss) occurrences.push({ start: t.start, end: t.end, word: t.word, gloss });
+        if (gloss) {
+          const learningKey = learningOrigin.get(key) ?? key;
+          occurrences.push({ start: t.start, end: t.end, word: t.word, gloss, learningKey });
+        }
         continue;
       }
     }

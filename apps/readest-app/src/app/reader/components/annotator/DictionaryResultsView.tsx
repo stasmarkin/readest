@@ -618,13 +618,16 @@ interface DictionaryResultsHeaderProps {
   dragHandleProps?: React.HTMLAttributes<HTMLDivElement>;
   /** Direction of where it sits: the Notebook panel's when docked, else the UI's. */
   dir?: 'ltr' | 'rtl';
+  /** Called after a Learning / Mastered chip is pressed. */
+  onVocabularyMark?: () => void;
 }
 
 export const VocabularyChips: React.FC<{
   word: string;
   lang: string;
   occurrence?: VocabularyOccurrence;
-}> = ({ word, lang, occurrence }) => {
+  onMark?: () => void;
+}> = ({ word, lang, occurrence, onMark }) => {
   const _ = useTranslation();
   const id = entryId(lang, normalizeWordKey(word));
   const state = useVocabularyStore((s) => {
@@ -636,6 +639,7 @@ export const VocabularyChips: React.FC<{
     const next = state === target ? 'none' : target;
     if (next !== 'none' && occurrence) store.recordLookup({ word, lang, occurrence });
     store.setState(store.ensureEntry(word, lang), next);
+    onMark?.();
   };
   const chips: { state: VocabularyState; label: string }[] = [
     { state: 'learning', label: _('Learning') },
@@ -734,6 +738,7 @@ export const DictionaryResultsHeader: React.FC<DictionaryResultsHeaderProps> = (
   manualVocabularyOccurrence,
   dragHandleProps,
   dir,
+  onVocabularyMark,
 }) => {
   const _ = useTranslation();
   // `rtl:` would also match under `<html dir=rtl>` or an RTL book's panel.
@@ -822,6 +827,7 @@ export const DictionaryResultsHeader: React.FC<DictionaryResultsHeaderProps> = (
             word={currentWord}
             lang={vocabularyLang}
             occurrence={manualVocabularyOccurrence}
+            onMark={onVocabularyMark}
           />
           <LearningHintField key={currentWord} word={currentWord} lang={vocabularyLang} />
         </>

@@ -38,6 +38,8 @@ export interface GlossOccurrence {
   word: string;
   /** Native-language gloss to render in <rt>. */
   gloss: string;
+  /** Key of the Learning entry this hint stands for; absent for a pack-only hint. */
+  learningKey?: string;
 }
 
 /** On-disk shape of a downloaded gloss pack (data/wordlens/<pair>.json, served from R2). */

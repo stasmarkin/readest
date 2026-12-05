@@ -63,6 +63,7 @@ const DictionarySheet: React.FC<DictionarySheetProps> = ({
           speaking={state.isSpeaking}
           vocabularyLang={state.vocabularyLang}
           manualVocabularyOccurrence={state.manualVocabularyOccurrence}
+          onVocabularyMark={onDismiss}
         />
       }
       // The sheet renders inside the `select-none` reader page; let its

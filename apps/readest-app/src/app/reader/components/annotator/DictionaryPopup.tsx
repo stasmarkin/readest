@@ -177,6 +177,7 @@ const DictionaryPopup: React.FC<DictionaryPopupProps> = ({
           speaking={state.isSpeaking}
           vocabularyLang={state.vocabularyLang}
           manualVocabularyOccurrence={state.manualVocabularyOccurrence}
+          onVocabularyMark={onDismiss}
         />
         {/* pb-5 ends the body's scrollbar above the resize grip and its hit
             area, which would otherwise cover its down arrow. */}
