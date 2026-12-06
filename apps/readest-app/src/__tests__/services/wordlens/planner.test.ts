@@ -168,7 +168,7 @@ describe('planGlosses vocabulary marks (#6613)', () => {
 
   it('hints a Learning word missing from the pack with its saved hint', () => {
     const occ = planGlosses('Captain Nemo', withLemma, opts({ learning: [['nemo', '尼莫']] }));
-    expect(occ).toEqual([{ start: 8, end: 12, word: 'Nemo', gloss: '尼莫' }]);
+    expect(occ).toEqual([{ start: 8, end: 12, word: 'Nemo', gloss: '尼莫', learningKey: 'nemo' }]);
   });
 
   it('skips a Learning word with neither a saved hint nor a pack entry', () => {
@@ -203,6 +203,29 @@ describe('planGlosses vocabulary marks (#6613)', () => {
     expect(planGlosses('run ran running', withLemma, masterRunning)).toEqual([]);
   });
 
+  it('tags each Learning hint with the entry it stands for', () => {
+    const occ = planGlosses(
+      'He ran a cryptic note quickly.',
+      withLemma,
+      opts({
+        learning: [
+          ['running', undefined],
+          ['cryptic note', '密信'],
+        ],
+      }),
+    );
+    expect(occ.map((o) => [o.word, o.learningKey])).toEqual([
+      ['ran', 'running'],
+      ['cryptic note', 'cryptic note'],
+    ]);
+  });
+
+  it('leaves a pack-only hint untagged', () => {
+    const occ = planGlosses('A cryptic note.', withLemma, opts({}));
+    expect(occ.map((o) => o.word)).toEqual(['cryptic']);
+    expect(occ[0]!.learningKey).toBeUndefined();
+  });
+
   it('counts Learning words toward the occurrence cap', () => {
     const o = { ...opts({ learning: [['the', undefined]] }), maxOccurrences: 2 };
     expect(planGlosses('the the the', withLemma, o)).toHaveLength(2);
@@ -211,7 +234,15 @@ describe('planGlosses vocabulary marks (#6613)', () => {
   it('hints a Learning phrase as one occurrence with its saved hint (#7325)', () => {
     const text = 'The matter is decreed, Divine aid is at hand.';
     const occ = planGlosses(text, withLemma, opts({ learning: [['matter is decreed', 'test']] }));
-    expect(occ).toEqual([{ start: 4, end: 21, word: 'matter is decreed', gloss: 'test' }]);
+    expect(occ).toEqual([
+      {
+        start: 4,
+        end: 21,
+        word: 'matter is decreed',
+        gloss: 'test',
+        learningKey: 'matter is decreed',
+      },
+    ]);
   });
 
   it('matches a Learning phrase across case, line breaks and curly apostrophes', () => {
@@ -297,6 +328,8 @@ describe('planGlosses vocabulary marks (#6613)', () => {
       sourceLang: 'zh',
       cutZh: cut,
     });
-    expect(occ).toEqual([{ start: 3, end: 6, word: '斟酌了', gloss: 'weighed' }]);
+    expect(occ).toEqual([
+      { start: 3, end: 6, word: '斟酌了', gloss: 'weighed', learningKey: '斟酌了' },
+    ]);
   });
 });

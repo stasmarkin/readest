@@ -4,6 +4,7 @@ import {
   applyGlosses,
   clearGlosses,
   findGlossWord,
+  glossLearningKey,
 } from '@/app/reader/utils/wordlensRuby';
 
 afterEach(() => {
@@ -43,6 +44,18 @@ describe('wordlensRuby', () => {
     clearGlosses(document);
     expect(document.querySelector('ruby.wl-gloss')).toBeNull();
     expect(document.getElementById('p')!.textContent).toBe('The quick fox');
+  });
+
+  it('tags a Learning hint with its entry and leaves a pack-only hint untagged', () => {
+    document.body.innerHTML = `<p id="p">The quick brown fox</p>`;
+    const model = buildSectionTextModel(document);
+    applyGlosses(document, model, [
+      { start: 4, end: 9, word: 'quick', gloss: '敏捷', learningKey: 'quickly' },
+      { start: 10, end: 15, word: 'brown', gloss: '棕色' },
+    ]);
+    const [learning, packOnly] = [...document.querySelectorAll('ruby.wl-gloss')];
+    expect(glossLearningKey(learning!)).toBe('quickly');
+    expect(glossLearningKey(packOnly!)).toBeNull();
   });
 
   // #7332: a word ending where its text node ends (`<i>word</i> `, `word<sup>`)

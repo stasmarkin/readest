@@ -107,6 +107,7 @@ import {
 } from '../../utils/annotationIndex';
 import { findContentAtPoint } from '../../utils/crossDocSelection';
 import { glossWordRange } from '../../utils/wordlensRuby';
+import { masterLearningGloss } from '../../utils/wordlensMaster';
 import {
   expandAllRenderedSections,
   expandGlobalAnnotation,
@@ -1206,6 +1207,9 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     const handleWordLensDictionary = (event: CustomEvent) => {
       const { element, word } = event.detail as { element: Element | null; word: string };
       if (event.detail?.bookKey !== bookKey || !element || !word) return;
+      // A tap on a Learning word's hint marks it Mastered instead of looking it up.
+      const bookLang = getBookData(bookKey)?.book?.primaryLanguage;
+      if (masterLearningGloss(element, vocabularyLang(bookLang))) return;
       // Read the view fresh: this handler is registered once (deps [bookKey]) and
       // the closed-over `view` may still be null from when the effect first ran.
       const view = getView(bookKey);
